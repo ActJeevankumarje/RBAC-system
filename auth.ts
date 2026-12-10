@@ -13,6 +13,7 @@ import NextAuth from "next-auth";
 import Google from "next-auth/providers/google";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import { db } from "@/lib/db";
+import { provisionNewUser } from "@/lib/authz/provisioning";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   // The adapter is how Auth.js reads/writes OUR tables (User, Account, Session)
@@ -42,6 +43,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     session({ session, user }) {
       session.user.id = user.id;
       return session;
+    },
+  },
+
+  events: {
+    // Fired ONCE per person: right after Auth.js creates a brand-new User row (first login).
+    // Authentication's job ends here – we hand over to the authorization layer,
+    // which decides the user's starting role. auth.ts stays free of role logic.
+    async createUser({ user }) {
+      if (!user.id) return; // always set by the Prisma adapter; this check satisfies TypeScript
+      await provisionNewUser({ id: user.id, email: user.email });
     },
   },
 });
