@@ -17,6 +17,8 @@ import { SignOutButton } from "@/components/auth-buttons";
 const LINKS = [
   { href: "/dashboard", label: "Dashboard", needs: "dashboard:view" },
   { href: "/reports", label: "Reports", needs: "reports:view" },
+  { href: "/admin/users", label: "Users", needs: "users:read" },
+  { href: "/admin/roles", label: "Roles", needs: "roles:read" },
 ];
 
 export default function HomePage() {
