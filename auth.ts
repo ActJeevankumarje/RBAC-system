@@ -25,9 +25,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   providers: [Google],
 
   session: {
-    strategy: "database",        // cookie holds a random token; the Session row is the truth
-    maxAge: 30 * 24 * 60 * 60,   // session lives 30 days...
-    updateAge: 24 * 60 * 60,     // ...and its expiry is extended at most once a day while in use
+    strategy: "database", // cookie holds a random token; the Session row is the truth
+    maxAge: 30 * 24 * 60 * 60, // session lives 30 days...
+    updateAge: 24 * 60 * 60, // ...and its expiry is extended at most once a day while in use
   },
 
   // Use our own /login page instead of Auth.js's built-in one.
