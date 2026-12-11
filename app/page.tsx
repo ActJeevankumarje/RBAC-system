@@ -1,68 +1,58 @@
 // app/page.tsx
-// Home page. For now it only shows AUTHENTICATION: who you are.
-// (Roles & permissions appear in Steps 5–6.)
+// Home page: a simple landing page with links to the protected areas.
 //
 // Next 16 "Cache Components": the page is split into
-//   - a STATIC shell (header) that is pre-built and sent instantly, and
-//   - a DYNAMIC part (<CurrentUser />) that reads the session cookie per request.
-// Anything that reads the request (cookies, headers, auth()) must sit inside <Suspense>,
-// which shows the fallback until that part is ready.
+//   - a STATIC shell (header, links) that is pre-built and sent instantly, and
+//   - a DYNAMIC part (<Greeting />) that reads the session cookie per request.
+// Anything that reads the request (cookies, headers, auth()) must sit inside <Suspense>.
+//
+// Note: the links are shown to EVERYONE for now – clicking one you're not allowed
+// to use gives the 403 page. Step 10 hides links you can't use (UX, not security).
 
 import { Suspense } from "react";
 import Link from "next/link";
-import { getSession } from "@/auth";
+import { requireUser } from "@/lib/authz/guards";
 import { SignOutButton } from "@/components/auth-buttons";
+
+const LINKS = [
+  { href: "/dashboard", label: "Dashboard", needs: "dashboard:view" },
+  { href: "/reports", label: "Reports", needs: "reports:view" },
+];
 
 export default function HomePage() {
   return (
     <main className="mx-auto w-full max-w-2xl flex-1 space-y-6 p-6">
-      <h1 className="text-2xl font-semibold">RBAC System</h1>
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-semibold">RBAC System</h1>
+        <Suspense fallback={null}>
+          <Greeting />
+        </Suspense>
+      </div>
 
-      <Suspense
-        fallback={
-          <p className="text-sm text-zinc-500">Loading your session…</p>
-        }
-      >
-        <CurrentUser />
-      </Suspense>
+      <ul className="grid gap-3 sm:grid-cols-2">
+        {LINKS.map((link) => (
+          <li key={link.href}>
+            <Link
+              href={link.href}
+              className="block rounded-xl border border-zinc-200 p-4 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900"
+            >
+              <span className="font-medium">{link.label}</span>
+              <span className="mt-1 block font-mono text-xs text-zinc-500">needs {link.needs}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
     </main>
   );
 }
 
-// Dynamic part: runs on every request.
-async function CurrentUser() {
-  // getSession() reads the session cookie -> finds the Session row -> loads the User.
-  const session = await getSession();
-
-  if (!session?.user) {
-    return (
-      <p>
-        You are not signed in.{" "}
-        <Link href="/login" className="underline">
-          Go to login
-        </Link>
-      </p>
-    );
-  }
-
-  const { user } = session;
-
+async function Greeting() {
+  // proxy.ts already bounced visitors WITHOUT a cookie; this catches fake/expired ones.
+  const user = await requireUser();
   return (
-    <section className="space-y-4 rounded-xl border border-zinc-200 p-6 dark:border-zinc-800">
-      <div className="flex items-center justify-between">
-        <h2 className="font-medium">Who am I? (authentication)</h2>
-        <SignOutButton />
-      </div>
-      <dl className="grid grid-cols-[8rem_1fr] gap-y-1 text-sm">
-        <dt className="text-zinc-500">Name</dt>
-        <dd>{user.name}</dd>
-        <dt className="text-zinc-500">Email</dt>
-        <dd>{user.email}</dd>
-        <dt className="text-zinc-500">User ID (ours)</dt>
-        <dd className="font-mono">{user.id}</dd>
-        <dt className="text-zinc-500">Session expires</dt>
-        <dd>{new Date(session.expires).toLocaleString()}</dd>
-      </dl>
-    </section>
+    <div className="flex items-center gap-3 text-sm">
+      <span className="text-zinc-500">Hi, {user.name ?? user.email}</span>
+      <SignOutButton />
+    </div>
   );
 }
