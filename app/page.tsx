@@ -1,39 +1,46 @@
 // app/page.tsx
-// Home page: a simple landing page with links to the protected areas.
+// Home page: one card per area of the app.
+//   - Areas you CAN open  -> a normal, clickable card.
+//   - Areas you CAN'T     -> a greyed-out "locked" card (the <Can> fallback), not a link.
+// Hiding/locking is only for a nicer experience; each page still checks with requirePermission().
 //
-// Next 16 "Cache Components": the page is split into
-//   - a STATIC shell (header, links) that is pre-built and sent instantly, and
-//   - a DYNAMIC part (<Greeting />) that reads the session cookie per request.
-// Anything that reads the request (cookies, headers, auth()) must sit inside <Suspense>.
-//
-// Note: the links are shown to EVERYONE for now – clicking one you're not allowed
-// to use gives the 403 page. Step 10 hides links you can't use (UX, not security).
+// Next 16 "Cache Components": the heading is static; the cards depend on who you are
+// (they read the session), so they sit inside <Suspense>.
 
 import { Suspense } from "react";
 import Link from "next/link";
 import { requireUser } from "@/lib/authz/guards";
-import { SignOutButton } from "@/components/auth-buttons";
-
-const LINKS = [
-  { href: "/dashboard", label: "Dashboard", needs: "dashboard:view" },
-  { href: "/reports", label: "Reports", needs: "reports:view" },
-  { href: "/admin/users", label: "Users", needs: "users:read" },
-  { href: "/admin/roles", label: "Roles", needs: "roles:read" },
-];
+import { NAV_LINKS } from "@/lib/nav-links";
+import { Can } from "@/components/can";
 
 export default function HomePage() {
   return (
     <main className="mx-auto w-full max-w-2xl flex-1 space-y-6 p-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">RBAC System</h1>
-        <Suspense fallback={null}>
-          <Greeting />
-        </Suspense>
-      </div>
+      <h1 className="text-2xl font-semibold">RBAC System</h1>
+      <Suspense fallback={<div className="h-40 animate-pulse rounded-xl bg-zinc-100 dark:bg-zinc-900" />}>
+        <AreaCards />
+      </Suspense>
+    </main>
+  );
+}
 
-      <ul className="grid gap-3 sm:grid-cols-2">
-        {LINKS.map((link) => (
-          <li key={link.href}>
+async function AreaCards() {
+  // proxy.ts already bounced visitors WITHOUT a cookie; this catches fake/expired ones.
+  await requireUser();
+
+  return (
+    <ul className="grid gap-3 sm:grid-cols-2">
+      {NAV_LINKS.map((link) => (
+        <li key={link.href}>
+          <Can
+            permission={link.needs}
+            fallback={
+              <div className="cursor-not-allowed rounded-xl border border-dashed border-zinc-200 p-4 text-zinc-400 dark:border-zinc-800">
+                <span className="font-medium">🔒 {link.label}</span>
+                <span className="mt-1 block font-mono text-xs">needs {link.needs}</span>
+              </div>
+            }
+          >
             <Link
               href={link.href}
               className="block rounded-xl border border-zinc-200 p-4 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900"
@@ -41,20 +48,9 @@ export default function HomePage() {
               <span className="font-medium">{link.label}</span>
               <span className="mt-1 block font-mono text-xs text-zinc-500">needs {link.needs}</span>
             </Link>
-          </li>
-        ))}
-      </ul>
-    </main>
-  );
-}
-
-async function Greeting() {
-  // proxy.ts already bounced visitors WITHOUT a cookie; this catches fake/expired ones.
-  const user = await requireUser();
-  return (
-    <div className="flex items-center gap-3 text-sm">
-      <span className="text-zinc-500">Hi, {user.name ?? user.email}</span>
-      <SignOutButton />
-    </div>
+          </Can>
+        </li>
+      ))}
+    </ul>
   );
 }

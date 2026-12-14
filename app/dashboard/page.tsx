@@ -7,7 +7,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { requirePermission, getMyPermissions } from "@/lib/authz/guards";
-import { SignOutButton } from "@/components/auth-buttons";
 
 export default function DashboardPage() {
   return (
@@ -35,10 +34,7 @@ async function DashboardContent() {
   return (
     <>
       <section className="space-y-4 rounded-xl border border-zinc-200 p-6 dark:border-zinc-800">
-        <div className="flex items-center justify-between">
-          <h2 className="font-medium">Who am I? (authentication)</h2>
-          <SignOutButton />
-        </div>
+        <h2 className="font-medium">Who am I? (authentication)</h2>
         <dl className="grid grid-cols-[8rem_1fr] gap-y-1 text-sm">
           <dt className="text-zinc-500">Name</dt>
           <dd>{user.name}</dd>
