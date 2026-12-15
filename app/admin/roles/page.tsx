@@ -1,11 +1,19 @@
 // app/admin/roles/page.tsx
-// Read-only list of roles and their permissions. Needs "roles:read" (admin only).
-// Step 11 adds editing of which permissions each role has.
+// Roles and their permissions.
+//   - "roles:read"   -> can see them.
+//   - "roles:manage" -> also gets checkboxes + Save per role.
+// Saving calls a Server Action (./actions.ts), which checks "roles:manage" AGAIN on the server.
 
 import { Suspense } from "react";
 import Link from "next/link";
 import { requirePermission } from "@/lib/authz/guards";
+import { PERMISSIONS, ALL_PERMISSIONS } from "@/lib/authz/permissions";
 import { listRoles } from "@/lib/dal/roles";
+import { Can } from "@/components/can";
+import { RolePermissionsForm } from "./role-permissions-form";
+
+// The full catalog, as plain data a client component can receive as a prop.
+const CATALOG = ALL_PERMISSIONS.map((key) => ({ key, description: PERMISSIONS[key] }));
 
 export default function AdminRolesPage() {
   return (
@@ -29,7 +37,7 @@ async function RolesList() {
   return (
     <ul className="space-y-4">
       {roles.map((role) => (
-        <li key={role.id} className="space-y-2 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
+        <li key={role.id} className="space-y-3 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
           <div className="flex items-baseline justify-between">
             <h2 className="font-medium">
               {role.name}
@@ -40,13 +48,22 @@ async function RolesList() {
             </span>
           </div>
           {role.description && <p className="text-sm text-zinc-500">{role.description}</p>}
-          <ul className="flex flex-wrap gap-1.5">
-            {role.permissions.map((p) => (
-              <li key={p} className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-xs dark:bg-zinc-800">
-                {p}
-              </li>
-            ))}
-          </ul>
+
+          {/* Step 10's <Can>, now with a fallback: editors of roles get the form, readers get chips. */}
+          <Can
+            permission="roles:manage"
+            fallback={
+              <ul className="flex flex-wrap gap-1.5">
+                {role.permissions.map((p) => (
+                  <li key={p} className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-xs dark:bg-zinc-800">
+                    {p}
+                  </li>
+                ))}
+              </ul>
+            }
+          >
+            <RolePermissionsForm roleId={role.id} catalog={CATALOG} current={role.permissions} />
+          </Can>
         </li>
       ))}
     </ul>

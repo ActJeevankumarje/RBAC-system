@@ -1,13 +1,24 @@
 // lib/dal/user-roles.ts
 // DATA ACCESS LAYER for CHANGING who has which role.
-// Used by the API now (Step 9) and by the admin screen's Server Actions later (Step 11),
+// Used by the API (Step 9) AND the admin screen's Server Actions (Step 11),
 // so the rules below are enforced no matter which door the request came through.
 
 import "server-only";
 
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/authz/guards";
-import { BadRequestError, ConflictError, NotFoundError } from "@/lib/authz/errors";
+import { BadRequestError, NotFoundError } from "@/lib/authz/errors";
+import { assertNotLockedOut } from "./lockout";
+
+/**
+ * Names of all roles, for the "add role" dropdown. Needs `users:manage`.
+ * (Not listRoles(): that needs `roles:read`, and someone may manage users without it.)
+ */
+export async function listAssignableRoleNames(): Promise<string[]> {
+  await requirePermission("users:manage");
+  const roles = await db.role.findMany({ orderBy: { name: "asc" }, select: { name: true } });
+  return roles.map((r) => r.name);
+}
 
 /**
  * Give a user a role. Needs `users:manage`.
@@ -51,15 +62,9 @@ export async function removeRole(userId: string, roleName: string): Promise<{ re
       const { count } = await tx.userRole.deleteMany({ where: { userId, roleId: role.id } });
       if (count === 0) return { removed: false }; // they didn't have it – nothing to do
 
-      // Golden rule again: check the PERMISSION, not the role name "admin".
-      const managersLeft = await tx.user.count({
-        where: {
-          roles: { some: { role: { permissions: { some: { permission: { key: "users:manage" } } } } } },
-        },
-      });
-      if (managersLeft === 0) {
-        throw new ConflictError("Can't remove this role: nobody would be left who can manage users");
-      }
+      // Golden rule again: checks PERMISSIONS ("users:manage", "roles:manage"), not the role name "admin".
+      // Throws 409 if nobody would be left with them -> the delete above is rolled back.
+      await assertNotLockedOut(tx);
 
       return { removed: true };
     },
