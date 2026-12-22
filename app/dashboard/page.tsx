@@ -7,6 +7,9 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { requirePermission, getMyPermissions } from "@/lib/authz/guards";
+import { listMyLoginMethods } from "@/lib/dal/accounts";
+import { LOGIN_PROVIDERS } from "@/lib/auth/providers";
+import { SignInButton } from "@/components/auth-buttons";
 
 export default function DashboardPage() {
   return (
@@ -30,6 +33,7 @@ async function DashboardContent() {
 
   // Same request → served from the cache() memory, no second DB query.
   const { roles, permissions } = await getMyPermissions();
+  const linked = await listMyLoginMethods(); // e.g. ["google"]
 
   return (
     <>
@@ -43,6 +47,24 @@ async function DashboardContent() {
           <dt className="text-zinc-500">User ID (ours)</dt>
           <dd className="font-mono">{user.id}</dd>
         </dl>
+
+        {/* One User, several Accounts. "Connect" starts a normal login with that provider;
+            because you're already signed in, Auth.js attaches it to YOUR user. */}
+        <div className="space-y-2 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+          <h3 className="text-sm text-zinc-500">Login methods</h3>
+          <ul className="space-y-2">
+            {LOGIN_PROVIDERS.map((p) => (
+              <li key={p.id} className="flex items-center justify-between text-sm">
+                <span>{p.name}</span>
+                {linked.includes(p.id) ? (
+                  <span className="text-green-600">✔ Connected</span>
+                ) : (
+                  <SignInButton provider={p.id} label={`Connect ${p.name}`} redirectTo="/dashboard" variant="secondary" />
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
       </section>
 
       <section className="space-y-4 rounded-xl border border-zinc-200 p-6 dark:border-zinc-800">

@@ -4,25 +4,37 @@
 //
 // Exports used across the app:
 //   auth()     -> "who is making this request?" (returns the session or null)
-//   signIn()   -> start a login (redirects to Google)
+//   signIn()   -> start a login (redirects to Google or GitHub)
 //   signOut()  -> end the session (deletes the Session row + cookie)
 //   handlers   -> the GET/POST handlers for /api/auth/* (see app/api/auth/[...nextauth]/route.ts)
 
 import { connection } from "next/server";
 import NextAuth from "next-auth";
 import Google from "next-auth/providers/google";
+import GitHub from "next-auth/providers/github";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import { db } from "@/lib/db";
 import { provisionNewUser } from "@/lib/authz/provisioning";
+import { isProviderEmailVerified } from "@/lib/auth/verified-email";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   // The adapter is how Auth.js reads/writes OUR tables (User, Account, Session)
   // through our single Prisma client.
   adapter: PrismaAdapter(db),
 
-  // Identity providers. Google reads AUTH_GOOGLE_ID / AUTH_GOOGLE_SECRET from .env automatically.
-  // Adding GitHub later = one more entry here; the Account table already supports it.
-  providers: [Google],
+  // Identity providers. Each reads its keys from .env automatically:
+  //   Google -> AUTH_GOOGLE_ID / AUTH_GOOGLE_SECRET,  GitHub -> AUTH_GITHUB_ID / AUTH_GITHUB_SECRET
+  // One User can have several Accounts (one per provider) – that's why Account is its own table.
+  //
+  // allowDangerousEmailAccountLinking: if someone logs in with GitHub and a User with the
+  // SAME email already exists (e.g. from Google), attach this login to that User instead of
+  // refusing. "Dangerous" because an unverified email would let an attacker take over the
+  // account – which is exactly what the signIn callback below prevents: only VERIFIED
+  // emails get this far.
+  providers: [
+    Google({ allowDangerousEmailAccountLinking: true }),
+    GitHub({ allowDangerousEmailAccountLinking: true }),
+  ],
 
   session: {
     strategy: "database", // cookie holds a random token; the Session row is the truth
@@ -38,6 +50,18 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   },
 
   callbacks: {
+    // THE GATE: runs after the provider says "this is X", BEFORE Auth.js creates a User,
+    // links an Account or starts a Session. We only accept identities whose email the
+    // provider has verified. That protects both account linking (above) and the
+    // ADMIN_EMAILS bootstrap (lib/authz/provisioning.ts), which trust the email.
+    //   return true      -> continue the login
+    //   return "<url>"   -> stop and send the browser there (nothing is written to the DB)
+    async signIn({ account, profile }) {
+      // profile.email = the email THIS provider reports (not the one already in our DB).
+      const verified = await isProviderEmailVerified({ account, profile, email: profile?.email });
+      return verified ? true : "/login?error=EmailNotVerified";
+    },
+
     // By default the session only contains name/email/image.
     // We add the user's id – authorization (Step 6) looks up roles by User.id.
     session({ session, user }) {

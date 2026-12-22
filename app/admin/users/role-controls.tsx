@@ -52,7 +52,7 @@ export function AddRoleForm({ userId, options }: { userId: string; options: stri
         <select
           name="role"
           defaultValue=""
-          className="rounded border border-zinc-300 bg-transparent px-1 py-0.5 text-xs dark:border-zinc-700"
+          className="rounded border border-zinc-300 bg-white px-1 py-0.5 text-xs text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
         >
           <option value="" disabled>
             add role…

@@ -5,8 +5,10 @@
 
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { getSession } from "@/auth";
-import { SignInWithGoogleButton } from "@/components/auth-buttons";
+import { SignInButton } from "@/components/auth-buttons";
+import { LOGIN_PROVIDERS } from "@/lib/auth/providers";
 import { safeRedirectPath } from "@/lib/security/safe-redirect";
 
 export default function LoginPage({ searchParams }: PageProps<"/login">) {
@@ -34,19 +36,55 @@ async function LoginForm({ searchParams }: { searchParams: PageProps<"/login">["
   // so anyone can put anything there (see lib/security/safe-redirect.ts).
   const redirectTo = safeRedirectPath(callbackUrl);
 
-  // Already logged in? Go straight to where you were heading.
   const session = await getSession();
-  if (session) redirect(redirectTo);
+  if (session) {
+    // Already logged in? Go straight to where you were heading...
+    if (!error) redirect(redirectTo);
+    // ...unless an error brought you here: e.g. "Connect GitHub" on the dashboard failed.
+    // Show why, instead of silently bouncing back.
+    return (
+      <div className="space-y-4">
+        <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
+          {errorMessage(error)}
+        </p>
+        <Link href="/dashboard" className="block text-center text-sm text-zinc-500 hover:underline">
+          ← Back to dashboard
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
-      {/* Auth.js sends login failures here as /login?error=<code> */}
+      {/* Auth.js (and our signIn callback) send login failures here as /login?error=<code> */}
       {error && (
-        <p className="rounded-md bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
-          Sign-in failed ({String(error)}). Please try again.
+        <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
+          {errorMessage(error)}
         </p>
       )}
-      <SignInWithGoogleButton redirectTo={redirectTo} />
+      <div className="space-y-2">
+        {LOGIN_PROVIDERS.map((p) => (
+          <SignInButton key={p.id} provider={p.id} label={`Sign in with ${p.name}`} redirectTo={redirectTo} />
+        ))}
+      </div>
     </div>
   );
+}
+
+/**
+ * Turn an error CODE from the URL into a friendly message.
+ * We show only messages we wrote – never the raw URL value – so nobody can craft a link
+ * that makes our login page display their text ("Call this number for support…").
+ */
+function errorMessage(code: string | string[]): string {
+  switch (code) {
+    case "EmailNotVerified": // from our signIn callback in auth.ts
+      return "Your email address isn't verified with that provider. Verify it there (e.g. GitHub → Settings → Emails), then try again.";
+    case "OAuthAccountNotLinked": // that login is already attached to a different user
+      return "That login is already connected to another account. Sign in with the method you used before.";
+    case "AccessDenied":
+      return "Sign-in was cancelled or not allowed.";
+    default:
+      return "Sign-in failed. Please try again.";
+  }
 }

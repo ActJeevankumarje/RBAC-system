@@ -26,6 +26,10 @@ function getBootstrapAdminEmails(): string[] {
  * Give a brand-new user their starting role.
  *   - email listed in ADMIN_EMAILS -> "admin"   (solves the "who makes the first admin?" problem)
  *   - everyone else                -> "viewer"  (least privilege by default)
+ *
+ * Trusting the email here is only safe because the signIn callback in auth.ts refuses
+ * logins whose email the provider hasn't VERIFIED. Without that gate, anyone could add
+ * an admin's address to their GitHub account and become admin on first login.
  */
 export async function provisionNewUser(user: { id: string; email?: string | null }) {
   const email = user.email?.trim().toLowerCase();

@@ -5,21 +5,37 @@
 // header for Server Actions (built-in CSRF protection).
 
 import { signIn, signOut } from "@/auth";
+import type { LoginProviderId } from "@/lib/auth/providers";
 
-export function SignInWithGoogleButton({ redirectTo = "/" }: { redirectTo?: string }) {
+type SignInButtonProps = {
+  provider: LoginProviderId; // "google" | "github"
+  label: string; // button text
+  redirectTo?: string; // where to land after login
+  variant?: "primary" | "secondary";
+};
+
+/**
+ * Starts the OAuth flow with one provider (redirects the browser to Google/GitHub).
+ * Also used on the dashboard to CONNECT another login method: when you're already signed in,
+ * Auth.js attaches the new Account to your current User instead of creating a new one.
+ */
+export function SignInButton({ provider, label, redirectTo = "/", variant = "primary" }: SignInButtonProps) {
   return (
     <form
       action={async () => {
         "use server";
-        // Starts the OAuth flow: redirects the browser to Google.
-        await signIn("google", { redirectTo });
+        await signIn(provider, { redirectTo });
       }}
     >
       <button
         type="submit"
-        className="w-full rounded-md bg-black px-4 py-2 text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
+        className={
+          variant === "primary"
+            ? "w-full rounded-md bg-black px-4 py-2 text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
+            : "rounded-md border border-zinc-300 px-3 py-1.5 text-sm hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+        }
       >
-        Sign in with Google
+        {label}
       </button>
     </form>
   );
